@@ -32,11 +32,27 @@ const TICKS_PER_CHECK = 3
 const CELLS_PER_SVG = 11
 
 const DEMO = [
-  { label: 'Code suchen', type: 'demo', model: 'haiku', ms: 16000 },
-  { label: 'Tests laufen', type: 'demo', model: 'sonnet', ms: 26000 },
-  { label: 'Plan bauen', type: 'demo', model: 'opus', ms: 21000 },
-  { label: 'Doku lesen', type: 'demo', model: 'haiku', ms: 30000 },
-  { label: 'Bug jagen', type: 'demo-fail', model: 'fable', ms: 23000 },
+  { label: 'Code suchen', type: 'demo', model: 'haiku', ms: 35000 },
+  {
+    label: 'Tests für den Datenspeicher schreiben und ausführen',
+    type: 'demo',
+    model: 'sonnet',
+    ms: 55000,
+  },
+  {
+    label: 'Plan für den Umbau der Speicherlogik ausarbeiten',
+    type: 'demo',
+    model: 'opus',
+    ms: 45000,
+  },
+  { label: 'Doku lesen', type: 'demo', model: 'haiku', ms: 60000 },
+  {
+    label:
+      'Sicherheit aller Remote-Events im Spiel prüfen, Lücken auflisten und für jede Stelle eine Behebung vorschlagen',
+    type: 'demo-fail',
+    model: 'fable',
+    ms: 50000,
+  },
 ]
 
 export const register: Register = on => {
@@ -249,6 +265,7 @@ export const register: Register = on => {
             alt={meadow.alt}
             width={meadow.width}
             height={meadow.height}
+            isInteractive
           />
         </Box>
       )

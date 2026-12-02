@@ -13,18 +13,26 @@
 import type { Buddy, Crew } from '../types'
 import {
   badgeOf,
+  colorOf,
   escape,
   hopSeconds,
   modelBadge,
   partsOf,
   rect,
-  shorten,
   tiltOf,
+  wrap,
 } from './sprites'
 
-export const MEADOW_HEIGHT = 146
+export const MEADOW_HEIGHT = 158
 /** Hier stehen die Füße. */
 const GROUND = 108
+/** So viel Platz braucht eine Figur links und rechts von ihrer Mitte. */
+const FIGURE_HALF = 28
+/** Länger wird keine Zeile auf einem Schild, auch wenn Platz wäre. */
+const SIGN_ROOM_MAX = 34
+const STATUS_WORDS = { running: 'arbeitet', done: 'fertig', failed: 'gescheitert' }
+/** Länger bleibt eine Karte nicht stehen. */
+const CARD_SECONDS = 20
 const LANE_MIN = 96
 const LANES_MAX = 12
 /** Geschätzte Pixel je Zeichenzelle auf dem Desktop. */
@@ -327,18 +335,76 @@ function rainCloud(since: number) {
   )
 }
 
-/** Breite eines Beschriftungsschilds und die gekürzten Texte darauf. */
-function plateOf(buddy: Buddy, lane: number) {
-  const room = Math.max(6, Math.min(18, Math.floor((lane - 16) / 6)))
-  const label = shorten(buddy.label, room)
+/**
+ * Das Beschriftungsschild um x=42: bis zu zwei Zeilen Aufgabe über die Breite
+ * der Bahn, darunter das Modell. Es steht fest, damit man es lesen kann.
+ */
+function signOf(buddy: Buddy, lane: number) {
+  const room = Math.max(8, Math.min(SIGN_ROOM_MAX, Math.floor((lane - 18) / 6)))
+  const lines = wrap(buddy.label, room, 2)
   const family = modelBadge(buddy.model)
   const longest = Math.max(
-    Array.from(label).length * 6,
+    ...lines.map(line => Array.from(line).length * 6),
     Array.from(family?.name ?? '').length * 6.6,
     36,
   )
+  const width = Math.min(lane - 6, Math.round(longest) + 12)
+  const left = 42 - width / 2
+  const rows = lines.length + (family ? 1 : 0)
+  const height = rows > 2 ? 39 : 28
+  const first = rows > 1 ? 81 : 87
+  const step = rows > 2 ? 11 : 12
+  const text = lines
+    .map(
+      (line, i) =>
+        `<text x="42" y="${first + i * step}" text-anchor="middle" font-size="10" fill="#fff">${escape(line)}</text>`,
+    )
+    .join('')
 
-  return { label, family, width: Math.min(lane - 6, Math.round(longest) + 12) }
+  return (
+    `<g class="sign"><g opacity=".74" fill="#1b1714">` +
+    `<rect x="${n(left + 2)}" y="70" width="${n(width - 4)}" height="${height}"/>` +
+    `<rect x="${n(left)}" y="72" width="2" height="${height - 4}"/>` +
+    `<rect x="${n(left + width - 2)}" y="72" width="2" height="${height - 4}"/></g>` +
+    text +
+    (family
+      ? `<text x="42" y="${first + lines.length * step}" text-anchor="middle" font-size="10" font-weight="700" fill="${family.color}">${escape(family.name)}</text>`
+      : '') +
+    `</g>`
+  )
+}
+
+/**
+ * Für die Maus: eine unsichtbare Fläche über der Bahn und, solange man darauf
+ * zeigt, eine Karte über die ganze Wiese mit der vollen Beschreibung.
+ */
+function tipOf(buddy: Buddy, lanes: number, width: number) {
+  const family = modelBadge(buddy.model)
+  const lines = wrap(buddy.label, Math.max(30, Math.floor((width - 32) / 7)), 4)
+  const head = [
+    family?.name ?? 'Modell unbekannt',
+    // Nicht jeder Aufrufer nennt eine Agentenart.
+    buddy.type?.startsWith('demo') ? 'Demo' : buddy.type,
+    STATUS_WORDS[buddy.status],
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const lane = `x="${n((buddy.slot * 100) / lanes)}%" width="${n(100 / lanes)}%" height="${MEADOW_HEIGHT}"`
+  const text = lines
+    .map(
+      (line, i) =>
+        `<text x="50%" y="${39 + i * 15}" text-anchor="middle" font-size="12" fill="#fff">${escape(line)}</text>`,
+    )
+    .join('')
+
+  return (
+    `<g class="tip"><rect ${lane} fill="transparent"/>` +
+    `<g class="card"><rect ${lane} fill="#fff" opacity=".14"/>` +
+    `<rect x="1%" y="5" width="98%" height="${24 + lines.length * 15}" rx="6" fill="#1b1714" opacity=".95" stroke="${colorOf(buddy.variant)}" stroke-width="2"/>` +
+    `<text x="50%" y="22" text-anchor="middle" font-size="10" font-weight="700" fill="${family?.color ?? '#b8b8b8'}">${escape(head)}</text>` +
+    text +
+    `</g></g>`
+  )
 }
 
 /**
@@ -362,15 +428,13 @@ function buddyOf(buddy: Buddy, lanes: number, lane: number, now: number) {
   const age = Math.max(0, (now - buddy.joinedAt) / 1000)
   const since = buddy.endedAt === null ? 0 : Math.max(0, (now - buddy.endedAt) / 1000)
   const hasTrampoline = variant % 4 === 2
-  const plate = plateOf(buddy, lane)
-  const margin = Math.max(plate.width, 52) / 2 + 2
   const reach = hasTrampoline
     ? 0
-    : Math.max(0, Math.min(REACH_MAX, lane / 2 - margin))
+    : Math.max(0, Math.min(REACH_MAX, lane / 2 - FIGURE_HALF))
   // Derselbe Auslauf, wie ihn die Oberfläche aus der echten Breite ausrechnet.
   const span = hasTrampoline
     ? '0px'
-    : `clamp(0px, ${n(50 / lanes)}% - ${n(margin)}px, ${REACH_MAX}px)`
+    : `clamp(0px, ${n(50 / lanes)}% - ${FIGURE_HALF}px, ${REACH_MAX}px)`
   const shift = (side: number) => `translateX(calc(${span} * ${n(side)}))`
   // Wer fertig ist, bleibt dort stehen, wo er gerade war.
   const stroll = strollOf(variant, age - since, reach)
@@ -425,27 +489,17 @@ function buddyOf(buddy: Buddy, lanes: number, lane: number, now: number) {
     shadow = `<ellipse cx="42" cy="65" rx="18" ry="3" fill="#000" opacity=".22"${shade}/>`
   }
 
-  const left = 42 - plate.width / 2
-  const sign =
-    `<g opacity=".74" fill="#1b1714">` +
-    `<rect x="${n(left + 2)}" y="70" width="${plate.width - 4}" height="28"/>` +
-    `<rect x="${n(left)}" y="72" width="2" height="24"/>` +
-    `<rect x="${n(left + plate.width - 2)}" y="72" width="2" height="24"/></g>` +
-    `<text x="42" y="${plate.family ? 81 : 87}" text-anchor="middle" font-size="10" fill="#fff">${escape(plate.label)}</text>` +
-    (plate.family
-      ? `<text x="42" y="93" text-anchor="middle" font-size="10" font-weight="700" fill="${plate.family.color}">${escape(plate.family.name)}</text>`
-      : '')
-
+  const dropIn = (content: string) =>
+    `<g style="animation:drop .8s ${n(-age)}s both">${content}</g>`
   const body =
     ground +
-    `<g style="animation:drop .8s ${n(-age)}s both">` +
-    shadow +
-    figure +
-    sign +
-    badgeOf(status) +
-    (status === 'done' ? confetti(since) : '') +
-    (status === 'failed' ? rainCloud(since) : '') +
-    `</g>`
+    dropIn(
+      shadow +
+        figure +
+        badgeOf(status) +
+        (status === 'done' ? confetti(since) : '') +
+        (status === 'failed' ? rainCloud(since) : ''),
+    )
 
   let walker = `<g style="transform:${shift(stroll.side)}">${body}</g>`
 
@@ -457,7 +511,7 @@ function buddyOf(buddy: Buddy, lanes: number, lane: number, now: number) {
   return {
     out: at(
       ((index + 0.5) * 100) / lanes,
-      `<g transform="translate(-42 ${GROUND - 65})">${walker}</g>`,
+      `<g transform="translate(-42 ${GROUND - 65})">${dropIn(signOf(buddy, lane))}${walker}</g>`,
     ),
     style,
   }
@@ -487,6 +541,13 @@ export function meadowOf(
   const back = scenery(width, daytime, seconds)
   const life = critters(daytime, seconds)
   const actors = shown.map(b => buddyOf(b, lanes, lane, now))
+  // Die Karten liegen über allem; sichtbar ist nur die unter der Maus.
+  const tips = shown.map(b => tipOf(b, lanes, width)).join('')
+  // Nicht jeder Rahmen merkt, dass die Maus ihn verlassen hat: Eine hängen
+  // gebliebene Karte geht deshalb nach einer Weile von selbst.
+  const tipStyle =
+    `.card{visibility:hidden;pointer-events:none}.tip:hover .card{visibility:visible;animation:linger ${CARD_SECONDS}s forwards}` +
+    `@keyframes linger{0%,97%{opacity:1}100%{opacity:0;visibility:hidden}}`
 
   const overflow =
     rest > 0
@@ -496,13 +557,14 @@ export function meadowOf(
   // 100 % breit und ohne viewBox, siehe oben.
   const source =
     `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="${MEADOW_HEIGHT}" font-family="system-ui,sans-serif">` +
-    `<style>${SHARED_STYLE}${back.style}${life.style}${actors.map(a => a.style).join('')}</style>` +
+    `<style>${SHARED_STYLE}${back.style}${life.style}${actors.map(a => a.style).join('')}${tipStyle}</style>` +
     `<clipPath id="frame"><rect width="100%" height="${MEADOW_HEIGHT}" rx="8"/></clipPath>` +
     `<g clip-path="url(#frame)">` +
     `<g shape-rendering="crispEdges">${back.out}</g>` +
     actors.map(a => a.out).join('') +
     life.out +
     overflow +
+    tips +
     `</g></svg>`
 
   const alt =

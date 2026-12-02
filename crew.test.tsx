@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { EMPTY, LINGER_MS, finish, join, setModel, settle } from './hooks/crew'
 import { daytimeOf, meadowOf, strollOf } from './hooks/meadow'
-import { modelBadge, svgOf, terminalRows } from './hooks/sprites'
+import { modelBadge, svgOf, terminalRows, wrap } from './hooks/sprites'
 
 const BAND = {
   plugin: 'agent-hopser',
@@ -79,7 +79,7 @@ test('die Wiese läuft beim Neuzeichnen im Takt weiter', () => {
   // Die Breite folgt dem Platz; ohne viewBox wird beim Kürzen nichts gestaucht.
   expect(day.width).toBe(840)
   expect(meadowOf(one, { columns: 140, now: 5000, hour: 12 }).width).toBe(1176)
-  expect(day.source.includes('width="100%" height="146"')).toBe(true)
+  expect(day.source.includes('width="100%" height="158"')).toBe(true)
   expect(day.source.includes('viewBox')).toBe(false)
   expect(day.source.includes('<suchen>')).toBe(false)
   // Vier Sekunden nach dem Kommen: so weit ist auch das Hereinfallen.
@@ -95,6 +95,39 @@ test('die Wiese läuft beim Neuzeichnen im Takt weiter', () => {
     hour: 12,
   })
   expect(done.source.includes('animation:c0 1.8s -1s')).toBe(true)
+})
+
+test('lange Texte brechen an Wortgrenzen um', () => {
+  expect(wrap('Tests laufen', 28, 2).join('|')).toBe('Tests laufen')
+  expect(wrap('Sicherheit der Remote-Events prüfen', 20, 2).join('|')).toBe(
+    'Sicherheit der|Remote-Events prüfen',
+  )
+  expect(wrap('eins zwei drei vier fünf sechs', 10, 2).join('|')).toBe(
+    'eins zwei|drei vier…',
+  )
+  expect(wrap('Donaudampfschifffahrt', 8, 2).join('|')).toBe('Donaudam|pfschif…')
+})
+
+test('Schilder stehen fest, die Karte beim Drüberfahren zeigt alles', () => {
+  const label =
+    'Sicherheit aller Remote-Events im Spiel prüfen und jede Lücke mit einem Vorschlag auflisten'
+  const long = join(EMPTY, { ...ONE, label, model: 'claude-sonnet-5-5' }, 0)
+  const { source } = meadowOf(long, { columns: 60, now: 5000, hour: 12 })
+  const sign = source.slice(source.indexOf('class="sign"'), source.indexOf('class="tip"'))
+  const card = source.slice(source.indexOf('class="card"'))
+
+  // Das Schild hat zwei Zeilen und kürzt, was nicht passt.
+  expect(sign.includes('>Sicherheit aller<')).toBe(false)
+  expect(sign.includes('…<')).toBe(true)
+  // Die Karte enthält jedes Wort.
+  for (const word of label.split(' ')) {
+    expect(card.includes(word)).toBe(true)
+  }
+  expect(card.includes('…')).toBe(false)
+  expect(card.includes('arbeitet')).toBe(true)
+  expect(source.includes('.tip:hover .card{visibility:visible;')).toBe(true)
+  // Das Schild läuft nicht mit: es steht außerhalb der Lauf-Animation.
+  expect(source.indexOf('class="sign"') < source.indexOf('animation:w0 ')).toBe(true)
 })
 
 test('auch eine volle Wiese passt in ein Bild', () => {
@@ -124,6 +157,8 @@ test('beim Spawn erscheint ein Männchen auf jeder Oberfläche', async ($, on) =
     const ui = await $.ui.mount({ ...BAND, surface })
     const svg = await ui.find({ type: 'Svg' })
     expect(String(svg?.props.alt).startsWith('Spielwiese')).toBe(true)
+    // Nur so reagiert das Bild auf die Maus.
+    expect(svg?.props.isInteractive).toBe(true)
     await ui.unmount()
   }
 

@@ -90,6 +90,40 @@ export function shorten(text: string, room: number): string {
     : `${chars.slice(0, room - 1).join('')}…`
 }
 
+/**
+ * Bricht Text in höchstens `lines` Zeilen zu `room` Zeichen, möglichst an
+ * Leerzeichen oder hinter `-`, `/` und `_`. Was nicht mehr passt, endet mit „…“.
+ */
+export function wrap(text: string, room: number, lines: number): string[] {
+  let rest = Array.from(text.replace(/\s+/g, ' ').trim())
+  const out: string[] = []
+
+  while (out.length < lines - 1 && rest.length > room) {
+    let cut = room
+    let skip = 0
+
+    for (let i = room; i > room / 3; i -= 1) {
+      if (rest[i] === ' ') {
+        cut = i
+        skip = 1
+        break
+      }
+
+      if ('-/_'.includes(rest[i - 1]!)) {
+        cut = i
+        break
+      }
+    }
+
+    out.push(rest.slice(0, cut).join(''))
+    rest = rest.slice(cut + skip)
+  }
+
+  out.push(shorten(rest.join(''), room))
+
+  return out
+}
+
 /** Sekunden pro Hüpfer. */
 export const hopSeconds = (variant: number) => 0.62 + (variant % 4) * 0.08
 

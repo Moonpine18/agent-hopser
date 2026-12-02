@@ -8,6 +8,8 @@ In der Desktop-App, in VS Code und auf dem Handy laufen die Männchen über eine
 
 - Die Wiese richtet sich nach der Breite des Chats. Bis zu 12 Männchen haben Platz, weitere erscheinen als „+n“.
 - Neue Agenten fallen von oben herein und laufen auf ihrem Stück Wiese hin und her.
+- Unter jedem steht fest ein Schild mit bis zu zwei Zeilen Aufgabe und dem Modell.
+- Wer mit der Maus auf ein Männchen oder sein Schild zeigt, bekommt eine Karte mit der ganzen Beschreibung, dem Modell, der Agentenart und dem Status. Spätestens nach 20 Sekunden blendet sie sich aus. In VS Code gibt es kein Mouse-over.
 - Jedes vierte Männchen hüpft auf einem Trampolin und macht ab und zu einen Salto.
 - Fertige jubeln mit Konfetti, gescheiterte werden grau und bekommen eine Regenwolke. Danach verschwinden sie.
 - Der Himmel richtet sich nach der Uhrzeit: von 7 bis 17 Uhr Tag, am frühen Morgen und bis 19 Uhr Dämmerung, danach Nacht mit Mond, Sternen und Glühwürmchen.

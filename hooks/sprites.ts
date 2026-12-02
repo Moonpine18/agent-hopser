@@ -39,7 +39,7 @@ const COLORS = [
 
 const INK = '#1f1a17'
 
-const rect = (x: number, y: number, w: number, h: number, fill: string) =>
+export const rect = (x: number, y: number, w: number, h: number, fill: string) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`
 
 /** Pixel-Accessoires; der Körper beginnt bei y=30 und reicht von x=26 bis 58. */
@@ -79,7 +79,7 @@ const ACCESSORIES: readonly string[] = [
 
 export const colorOf = (variant: number) => COLORS[variant % COLORS.length]!
 
-const escape = (text: string) =>
+export const escape = (text: string) =>
   text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 
 export function shorten(text: string, room: number): string {
@@ -90,14 +90,19 @@ export function shorten(text: string, room: number): string {
     : `${chars.slice(0, room - 1).join('')}…`
 }
 
-export function svgOf(buddy: Buddy): string {
-  const { variant, status } = buddy
-  const isRunning = status === 'running'
+/** Sekunden pro Hüpfer. */
+export const hopSeconds = (variant: number) => 0.62 + (variant % 4) * 0.08
+
+/** Schräglage am höchsten Punkt, in Grad. */
+export const tiltOf = (variant: number) =>
+  variant % 3 === 1 ? 9 : variant % 3 === 2 ? -9 : 0
+
+/**
+ * Die Figur in ihren eigenen Koordinaten: Körper von x=26 bis 58, Mitte bei
+ * x=42, Füße bei y=65. Die Augen kommen einzeln, damit sie sich bewegen können.
+ */
+export function partsOf(variant: number, status: Buddy['status']) {
   const color = status === 'failed' ? '#8d8d8d' : colorOf(variant)
-  const accessory = ACCESSORIES[variant % ACCESSORIES.length]!
-  const duration = (0.62 + (variant % 4) * 0.08).toFixed(2)
-  const delay = (-(variant % 5) * 0.14).toFixed(2)
-  const tilt = variant % 3 === 1 ? 9 : variant % 3 === 2 ? -9 : 0
 
   const eyes =
     status === 'failed'
@@ -109,23 +114,35 @@ export function svgOf(buddy: Buddy): string {
   // Beim Jubeln gehen die Arme hoch.
   const armY = status === 'done' ? 30 : 40
 
-  const figure =
+  const torso =
     rect(26, 30, 32, 26, color) +
     rect(19, armY, 7, 8, color) +
     rect(58, armY, 7, 8, color) +
     rect(28, 56, 4, 9, color) +
     rect(35, 56, 4, 9, color) +
     rect(45, 56, 4, 9, color) +
-    rect(52, 56, 4, 9, color) +
-    eyes +
-    accessory
+    rect(52, 56, 4, 9, color)
 
-  const badge =
-    status === 'done'
-      ? `<circle cx="72" cy="20" r="8" fill="#3fa45b"/><path d="M68 20l3 3 5-6" fill="none" stroke="#fff" stroke-width="2"/>`
-      : status === 'failed'
-        ? `<circle cx="72" cy="20" r="8" fill="#d05050"/><path d="M69 17l6 6M75 17l-6 6" stroke="#fff" stroke-width="2"/>`
-        : ''
+  return { torso, eyes, accessory: ACCESSORIES[variant % ACCESSORIES.length]! }
+}
+
+/** Häkchen oder Kreuz neben der Figur, sobald der Agent fertig ist. */
+export const badgeOf = (status: Buddy['status']) =>
+  status === 'done'
+    ? `<circle cx="72" cy="20" r="8" fill="#3fa45b"/><path d="M68 20l3 3 5-6" fill="none" stroke="#fff" stroke-width="2"/>`
+    : status === 'failed'
+      ? `<circle cx="72" cy="20" r="8" fill="#d05050"/><path d="M69 17l6 6M75 17l-6 6" stroke="#fff" stroke-width="2"/>`
+      : ''
+
+export function svgOf(buddy: Buddy): string {
+  const { variant, status } = buddy
+  const isRunning = status === 'running'
+  const duration = hopSeconds(variant).toFixed(2)
+  const delay = (-(variant % 5) * 0.14).toFixed(2)
+  const tilt = tiltOf(variant)
+  const { torso, eyes, accessory } = partsOf(variant, status)
+  const figure = torso + eyes + accessory
+  const badge = badgeOf(status)
 
   const family = modelBadge(buddy.model)
   const modelLine = family

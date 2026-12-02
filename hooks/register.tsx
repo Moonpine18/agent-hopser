@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import { EMPTY, finish, join, setModel, settle } from './crew'
+import { meadowOf } from './meadow'
 import {
   SVG_HEIGHT,
   SVG_WIDTH,
@@ -15,10 +16,14 @@ import {
 } from './sprites'
 
 const crew = atom({ plugin: 'agent-hopser', key: 'crew' } as const, EMPTY, {
-  shape: 'crew-2',
+  shape: 'crew-3',
 })
 const frame = atom({ plugin: 'agent-hopser', key: 'frame' } as const, 0)
 const isHidden = atom({ plugin: 'agent-hopser', key: 'isHidden' } as const, false)
+const view = atom(
+  { plugin: 'agent-hopser', key: 'view' } as const,
+  'wiese' as 'wiese' | 'klein',
+)
 
 const TICK_MS = 300
 /** Jeden wievielten Tick die Agentenliste der Engine abgefragt wird. */
@@ -27,11 +32,11 @@ const TICKS_PER_CHECK = 3
 const CELLS_PER_SVG = 11
 
 const DEMO = [
-  { label: 'Code suchen', type: 'demo', model: 'haiku', ms: 9000 },
-  { label: 'Tests laufen', type: 'demo', model: 'sonnet', ms: 14000 },
-  { label: 'Plan bauen', type: 'demo', model: 'opus', ms: 11000 },
-  { label: 'Doku lesen', type: 'demo', model: 'haiku', ms: 16000 },
-  { label: 'Bug jagen', type: 'demo-fail', model: 'fable', ms: 12000 },
+  { label: 'Code suchen', type: 'demo', model: 'haiku', ms: 16000 },
+  { label: 'Tests laufen', type: 'demo', model: 'sonnet', ms: 26000 },
+  { label: 'Plan bauen', type: 'demo', model: 'opus', ms: 21000 },
+  { label: 'Doku lesen', type: 'demo', model: 'haiku', ms: 30000 },
+  { label: 'Bug jagen', type: 'demo-fail', model: 'fable', ms: 23000 },
 ]
 
 export const register: Register = on => {
@@ -41,7 +46,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'maennchen',
-      description: 'Hüpfende Subagent-Männchen: Demo, "aus" oder "an"',
+      description: 'Subagent-Männchen: Demo, "wiese", "klein", "aus" oder "an"',
     })
 
     const tick = async () => {
@@ -96,6 +101,17 @@ export const register: Register = on => {
       return { text: 'Männchen sind wieder da, sobald Subagenten arbeiten.' }
     }
 
+    if (word === 'wiese' || word === 'klein') {
+      await update($, view, () => word)
+
+      return {
+        text:
+          word === 'wiese'
+            ? 'Spielwiese an. "/maennchen" zeigt eine Demo.'
+            : 'Kleine Ansicht an. "/maennchen wiese" holt die Spielwiese zurück.',
+      }
+    }
+
     const now = await $.clock.now()
     await update($, crew, c =>
       DEMO.reduce(
@@ -108,13 +124,14 @@ export const register: Register = on => {
               type: one.type,
               model: one.model,
             },
+            now,
             { demoUntil: now + one.ms },
           ),
         c,
       ),
     )
 
-    return { text: 'Demo gestartet: fünf Männchen hüpfen über der Eingabezeile.' }
+    return { text: 'Demo gestartet: fünf Männchen toben über der Eingabezeile.' }
   })
 
   on('agent.spawn', async ($, e, next) => {
@@ -122,13 +139,18 @@ export const register: Register = on => {
     const id = started.agentId
 
     if (id !== undefined) {
+      const now = await $.clock.now()
       await update($, crew, c =>
-        join(c, {
-          id,
-          label: e.description || e.subagentType,
-          type: e.subagentType,
-          model: started.model,
-        }),
+        join(
+          c,
+          {
+            id,
+            label: e.description || e.subagentType,
+            type: e.subagentType,
+            model: started.model,
+          },
+          now,
+        ),
       )
     }
 
@@ -164,7 +186,8 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const { buddies } = await read($, crew)
+    const all = await read($, crew)
+    const { buddies } = all
 
     if (e.props.hasSurvey || buddies.length === 0 || (await read($, isHidden))) {
       return next(e)
@@ -214,6 +237,23 @@ export const register: Register = on => {
     }
 
     const { Box, Svg, Text } = $.ui.resolve(e)
+
+    if ((await read($, view)) === 'wiese') {
+      const now = await $.clock.now()
+      const meadow = meadowOf(all, { columns, now, hour: new Date(now).getHours() })
+
+      return (
+        <Box key="wiese">
+          <Svg
+            source={meadow.source}
+            alt={meadow.alt}
+            width={meadow.width}
+            height={meadow.height}
+          />
+        </Box>
+      )
+    }
+
     const room = Math.max(1, Math.floor(columns / CELLS_PER_SVG)) * 2
     const shown = buddies.slice(0, room)
     const rest = buddies.length - shown.length

@@ -5,16 +5,27 @@ import type { Buddy, Crew } from '../types'
 /** So lange feiert (oder trauert) ein fertiges Männchen, bevor es geht. */
 export const LINGER_MS = 3000
 
-export const EMPTY: Crew = { buddies: [], nextVariant: 0 }
+export const EMPTY: Crew = { buddies: [], nextVariant: 0, spread: 0 }
 
 const ACTIVE = ['pending', 'running', 'waiting']
 
 type Newcomer = { id: string; label: string; type: string; model?: string }
 
+const freeSlot = (buddies: readonly Buddy[]) => {
+  let slot = 0
+
+  while (buddies.some(b => b.slot === slot)) {
+    slot += 1
+  }
+
+  return slot
+}
+
 /** Fügt ein Männchen hinzu, oder lässt ein bekanntes wieder loshüpfen. */
 export function join(
   crew: Crew,
   who: Newcomer,
+  now: number,
   extra: Partial<Buddy> = {},
 ): Crew {
   const known = crew.buddies.find(b => b.id === who.id)
@@ -37,7 +48,9 @@ export function join(
     ...who,
     model: who.model ?? null,
     variant: crew.nextVariant,
+    slot: freeSlot(crew.buddies),
     status: 'running',
+    joinedAt: now,
     endedAt: null,
     isListed: false,
     demoUntil: null,
@@ -47,6 +60,7 @@ export function join(
   return {
     buddies: [...crew.buddies, buddy],
     nextVariant: crew.nextVariant + 1,
+    spread: Math.max(crew.spread, buddy.slot + 1),
   }
 }
 
@@ -91,11 +105,15 @@ export function settle(
     const isActive = ACTIVE.includes(agent.status)
 
     if (isActive) {
-      next = join(next, {
-        id: agent.id,
-        label: agent.description || agent.type,
-        type: agent.type,
-      })
+      next = join(
+        next,
+        {
+          id: agent.id,
+          label: agent.description || agent.type,
+          type: agent.type,
+        },
+        now,
+      )
     } else {
       const bad = agent.status === 'failed' || agent.status === 'killed'
       next = finish(next, agent.id, bad ? 'failed' : 'done', now)
@@ -123,7 +141,8 @@ export function settle(
   )
 
   if (staying.length !== next.buddies.length) {
-    next = { ...next, buddies: staying }
+    const spread = staying.length === 0 ? 0 : next.spread
+    next = { ...next, buddies: staying, spread }
   }
 
   return next

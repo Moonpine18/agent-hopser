@@ -1,6 +1,17 @@
 # agent-hopser
 
-Eine Mod für Claude Code: Für jeden arbeitenden Subagenten hüpft ein kleines Claude-Männchen über der Eingabezeile, in verschiedenen Farben und mit unterschiedlichem Zubehör. Ist ein Agent fertig, jubelt sein Männchen kurz. Schlägt er fehl, wird es grau. Danach verschwindet es. Unter der Aufgabe steht, mit welchem Modell der Agent läuft (Haiku, Sonnet, Opus oder Fable).
+Eine Mod für Claude Code: Für jeden arbeitenden Subagenten tobt ein kleines Claude-Männchen über der Eingabezeile, in verschiedenen Farben und mit unterschiedlichem Zubehör. Unter jedem stehen die Aufgabe und das Modell, mit dem der Agent läuft (Haiku, Sonnet, Opus oder Fable).
+
+## Die Spielwiese
+
+In der Desktop-App, in VS Code und auf dem Handy laufen die Männchen über eine Wiese in Pixeloptik:
+
+- Neue Agenten fallen von oben herein und laufen auf ihrem Stück Wiese hin und her.
+- Jedes vierte Männchen hüpft auf einem Trampolin und macht ab und zu einen Salto.
+- Fertige jubeln mit Konfetti, gescheiterte werden grau und bekommen eine Regenwolke. Danach verschwinden sie.
+- Der Himmel richtet sich nach der Uhrzeit: von 7 bis 17 Uhr Tag, am frühen Morgen und bis 19 Uhr Dämmerung, danach Nacht mit Mond, Sternen und Glühwürmchen.
+
+Im Terminal erscheinen die Männchen als einfache Textfiguren ohne Wiese.
 
 ## Installation
 
@@ -23,6 +34,8 @@ In der Desktop-App, in der `/plugin` nicht läuft: auf **+** neben dem Eingabefe
 | Befehl | Wirkung |
 |---|---|
 | `/maennchen` | Demo mit fünf Männchen |
+| `/maennchen wiese` | Spielwiese (Standard in jeder neuen Session) |
+| `/maennchen klein` | kleine Reihe ohne Kulisse |
 | `/maennchen aus` | Männchen ausblenden |
 | `/maennchen an` | wieder einblenden |
 

@@ -19,6 +19,7 @@ import {
   modelBadge,
   partsOf,
   rect,
+  shorten,
   tiltOf,
   wrap,
 } from './sprites'
@@ -381,14 +382,18 @@ function signOf(buddy: Buddy, lane: number) {
 function tipOf(buddy: Buddy, lanes: number, width: number) {
   const family = modelBadge(buddy.model)
   const lines = wrap(buddy.label, Math.max(30, Math.floor((width - 32) / 7)), 4)
-  const head = [
-    family?.name ?? 'Modell unbekannt',
-    // Nicht jeder Aufrufer nennt eine Agentenart.
-    buddy.type?.startsWith('demo') ? 'Demo' : buddy.type,
-    STATUS_WORDS[buddy.status],
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  // Die Art steht hinten: Sie kann lang sein und wird dann als Erstes gekürzt.
+  const head = shorten(
+    [
+      family?.name ?? 'Modell unbekannt',
+      STATUS_WORDS[buddy.status],
+      // Nicht jeder Aufrufer nennt eine Agentenart.
+      buddy.type?.startsWith('demo') ? 'Demo' : buddy.type,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    Math.floor((width - 24) / 6.5),
+  )
   const lane = `x="${n((buddy.slot * 100) / lanes)}%" width="${n(100 / lanes)}%" height="${MEADOW_HEIGHT}"`
   const text = lines
     .map(
@@ -517,6 +522,25 @@ function buddyOf(buddy: Buddy, lanes: number, lane: number, now: number) {
   }
 }
 
+/**
+ * Wer auf welcher Bahn steht. Plätze behalten ihre Nummer; wer rechts außerhalb
+ * der Bahnen sitzt, rückt auf eine freie nach. Sonst bliebe die Wiese leer,
+ * obwohl noch jemand arbeitet.
+ */
+function seated(buddies: readonly Buddy[], lanes: number): Buddy[] {
+  const inside = buddies.filter(b => b.slot < lanes)
+  const free = Array.from({ length: lanes }, (_, lane) => lane).filter(
+    lane => !inside.some(b => b.slot === lane),
+  )
+  const moved = buddies
+    .filter(b => b.slot >= lanes)
+    .sort((a, b) => a.slot - b.slot)
+    .slice(0, free.length)
+    .map((b, i) => ({ ...b, slot: free[i]! }))
+
+  return [...inside, ...moved]
+}
+
 export type Meadow = {
   source: string
   alt: string
@@ -533,7 +557,7 @@ export function meadowOf(
   const most = Math.min(LANES_MAX, Math.floor(width / LANE_MIN))
   const lanes = Math.min(most, Math.max(3, crew.spread))
   const lane = width / lanes
-  const shown = crew.buddies.filter(b => b.slot < lanes)
+  const shown = seated(crew.buddies, lanes)
   const rest = crew.buddies.length - shown.length
   const seconds = now / 1000
   const daytime = daytimeOf(hour)

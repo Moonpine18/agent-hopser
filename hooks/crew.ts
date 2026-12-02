@@ -111,6 +111,8 @@ export function settle(
           id: agent.id,
           label: agent.description || agent.type,
           type: agent.type,
+          // Füllt nur eine Lücke; Wechsel meldet `turn.step`.
+          model: agent.model,
         },
         now,
       )

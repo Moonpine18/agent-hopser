@@ -79,8 +79,11 @@ const ACCESSORIES: readonly string[] = [
 
 export const colorOf = (variant: number) => COLORS[variant % COLORS.length]!
 
+/** Zeichen, die in XML nicht vorkommen dürfen und das ganze Bild ungültig machen. */
+const FORBIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|\p{Surrogate}/gu
+
 export const escape = (text: string) =>
-  text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+  text.replace(FORBIDDEN, '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 
 export function shorten(text: string, room: number): string {
   const chars = Array.from(text.replace(/\s+/g, ' ').trim())

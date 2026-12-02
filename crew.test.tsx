@@ -130,6 +130,84 @@ test('Schilder stehen fest, die Karte beim Drüberfahren zeigt alles', () => {
   expect(source.indexOf('class="sign"') < source.indexOf('animation:w0 ')).toBe(true)
 })
 
+const crowd = (count: number) =>
+  Array.from({ length: count }, (_, i) => `n${i}`).reduce(
+    (all, id) => join(all, { ...ONE, id }, 0),
+    EMPTY,
+  )
+
+const signsOf = (source: string) => source.split('class="sign"').length - 1
+
+test('wer rechts außerhalb sitzt, rückt auf eine freie Bahn nach', () => {
+  // [Spalten, Agenten, die ersten so vielen sind fertig und weg]
+  for (const [columns, count, gone] of [
+    [34, 5, 3],
+    [112, 12, 9],
+  ] as const) {
+    let all = crowd(count)
+
+    for (let i = 0; i < gone; i += 1) {
+      all = finish(all, `n${i}`, 'done', 0)
+    }
+
+    const left = settle(all, [], LINGER_MS)
+    const { source } = meadowOf(left, { columns, now: LINGER_MS, hour: 12 })
+
+    expect(signsOf(source)).toBe(count - gone)
+    expect(source.includes('>+')).toBe(false)
+    // Jeder hat eine eigene Bahn, also auch eine eigene Maus-Fläche.
+    const lanes = [...source.matchAll(/class="tip"><rect x="([\d.]+)%"/g)]
+    expect(new Set(lanes.map(m => m[1])).size).toBe(count - gone)
+  }
+
+  // Sind wirklich alle Bahnen belegt, zählt „+n“ den Rest.
+  const { source } = meadowOf(crowd(5), { columns: 34, now: 0, hour: 12 })
+  expect(signsOf(source)).toBe(3)
+  expect(source.includes('>+2<')).toBe(true)
+})
+
+test('die Kopfzeile der Karte passt auch auf eine schmale Wiese', () => {
+  const type = 'claude-security:scan-component-researcher'
+  const one = join(EMPTY, { ...ONE, type, model: 'claude-sonnet-5-5' }, 0)
+  const headOf = (columns: number) =>
+    meadowOf(one, { columns, now: 0, hour: 12 }).source.match(
+      /<text x="50%" y="22"[^>]*>([^<]*)</,
+    )![1]!
+
+  // 288 Pixel fassen höchstens 40 Zeichen; gekürzt wird hinten, an der Art.
+  const narrow = headOf(34).replace(/&#\d+;/g, '_')
+  expect(narrow.length <= 40).toBe(true)
+  expect(narrow.startsWith('Sonnet · arbeitet · claude-')).toBe(true)
+  expect(headOf(112).endsWith(type)).toBe(true)
+})
+
+test('das Modell aus der Agentenliste wird übernommen', () => {
+  const listed = {
+    id: 'l1',
+    type: 'Explore',
+    description: 'Code suchen',
+    status: 'running',
+    model: 'claude-haiku-5-5',
+  } as never
+
+  expect(settle(EMPTY, [listed], 0).buddies[0]?.model).toBe('claude-haiku-5-5')
+  // Auch wenn das Männchen schon da ist, aber noch kein Modell hat.
+  const early = join(EMPTY, { ...ONE, id: 'l1' }, 0)
+  expect(settle(early, [listed], 0).buddies[0]?.model).toBe('claude-haiku-5-5')
+})
+
+test('Steuerzeichen kommen nicht ins SVG', () => {
+  const dirty = join(EMPTY, { ...ONE, label: 'a\u001bb\u0007c\uD800d' }, 0)
+
+  for (const source of [
+    meadowOf(dirty, { columns: 100, now: 0, hour: 12 }).source,
+    svgOf(dirty.buddies[0]!),
+  ]) {
+    expect(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]|\p{Surrogate}/u.test(source)).toBe(false)
+    expect(source.includes('>abcd<')).toBe(true)
+  }
+})
+
 test('auch eine volle Wiese passt in ein Bild', () => {
   let full = EMPTY
 

@@ -1,7 +1,29 @@
 import type { Buddy } from '../types'
 
 export const SVG_WIDTH = 84
-export const SVG_HEIGHT = 84
+export const SVG_HEIGHT = 97
+
+const FAMILIES = [
+  { name: 'Haiku', color: '#45aaa6' },
+  { name: 'Sonnet', color: '#5b8dd9' },
+  { name: 'Opus', color: '#9b7bd4' },
+  { name: 'Fable', color: '#d9a83f' },
+]
+
+/** Familienname und Farbe zu einer Modell-ID oder einem Alias. */
+export function modelBadge(
+  model: string | null,
+): { name: string; color: string } | null {
+  if (model === null || model === '') {
+    return null
+  }
+
+  const family = FAMILIES.find(f =>
+    model.toLowerCase().includes(f.name.toLowerCase()),
+  )
+
+  return family ?? { name: shorten(model, 11), color: '#8c8c8c' }
+}
 
 /** Klassisches Claude-Orange zuerst, danach die Variationen. */
 const COLORS = [
@@ -105,6 +127,11 @@ export function svgOf(buddy: Buddy): string {
         ? `<circle cx="72" cy="20" r="8" fill="#d05050"/><path d="M69 17l6 6M75 17l-6 6" stroke="#fff" stroke-width="2"/>`
         : ''
 
+  const family = modelBadge(buddy.model)
+  const modelLine = family
+    ? `<text x="42" y="93" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" font-weight="700" fill="${family.color}">${escape(family.name)}</text>`
+    : ''
+
   const motion = isRunning
     ? `.body{animation:hop ${duration}s ${delay}s infinite;transform-origin:42px 65px}` +
       `.shadow{animation:shade ${duration}s ${delay}s infinite;transform-origin:42px 66px}` +
@@ -124,6 +151,7 @@ export function svgOf(buddy: Buddy): string {
     `<g class="body" shape-rendering="crispEdges">${figure}</g>` +
     badge +
     `<text x="42" y="80" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#8c8c8c">${escape(shorten(buddy.label, 15))}</text>` +
+    modelLine +
     `</svg>`
   )
 }
@@ -161,3 +189,6 @@ export function terminalRows(buddy: Buddy, frame: number): string[] {
 
 export const terminalLabel = (buddy: Buddy) =>
   center(shorten(buddy.label, TERMINAL_WIDTH - 1), TERMINAL_WIDTH)
+
+export const terminalModel = (name: string) =>
+  center(shorten(name, TERMINAL_WIDTH - 1), TERMINAL_WIDTH)

@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
-import { EMPTY, LINGER_MS, finish, join, settle } from './hooks/crew'
-import { svgOf, terminalRows } from './hooks/sprites'
+import { EMPTY, LINGER_MS, finish, join, setModel, settle } from './hooks/crew'
+import { modelBadge, svgOf, terminalRows } from './hooks/sprites'
 
 const BAND = {
   plugin: 'agent-hopser',
@@ -39,8 +39,19 @@ test('jeder Agent bekommt eine eigene Variation', () => {
   )
 })
 
+test('das Modell erscheint als Familienname', () => {
+  expect(modelBadge('claude-haiku-5-5')?.name).toBe('Haiku')
+  expect(modelBadge('sonnet')?.name).toBe('Sonnet')
+  expect(modelBadge(null)).toBe(null)
+
+  const unnamed = join(EMPTY, ONE)
+  const named = join(unnamed, { ...ONE, model: 'claude-opus-5-5' })
+  expect(svgOf(named.buddies[0]!).includes('>Opus<')).toBe(true)
+  expect(setModel(named, 'a1', 'claude-opus-5-5')).toBe(named)
+})
+
 test('beim Spawn erscheint ein Männchen auf jeder Oberfläche', async ($, on) => {
-  on('agent.spawn', () => ({ model: 'm', agentId: 'a1' }))
+  on('agent.spawn', () => ({ model: 'claude-haiku-5-5', agentId: 'a1' }))
 
   await $.agent.spawn({ prompt: 'p', description: 'Code suchen' })
 
@@ -53,5 +64,7 @@ test('beim Spawn erscheint ein Männchen auf jeder Oberfläche', async ($, on) =
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   const label = await ui.find({ type: 'Text', text: /Code such/ })
   expect(label === undefined).toBe(false)
+  const model = await ui.find({ type: 'Text', text: /Haiku/ })
+  expect(model === undefined).toBe(false)
   await ui.unmount()
 })

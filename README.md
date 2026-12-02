@@ -1,6 +1,6 @@
 # agent-hopser
 
-Eine Mod für Claude Code: Für jeden arbeitenden Subagenten hüpft ein kleines Claude-Männchen über der Eingabezeile, in verschiedenen Farben und mit unterschiedlichem Zubehör. Ist ein Agent fertig, jubelt sein Männchen kurz. Schlägt er fehl, wird es grau. Danach verschwindet es.
+Eine Mod für Claude Code: Für jeden arbeitenden Subagenten hüpft ein kleines Claude-Männchen über der Eingabezeile, in verschiedenen Farben und mit unterschiedlichem Zubehör. Ist ein Agent fertig, jubelt sein Männchen kurz. Schlägt er fehl, wird es grau. Danach verschwindet es. Unter der Aufgabe steht, mit welchem Modell der Agent läuft (Haiku, Sonnet, Opus oder Fable).
 
 ## Installation
 

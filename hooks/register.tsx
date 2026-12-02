@@ -1,19 +1,21 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import { EMPTY, finish, join, settle } from './crew'
+import { EMPTY, finish, join, setModel, settle } from './crew'
 import {
   SVG_HEIGHT,
   SVG_WIDTH,
   TERMINAL_WIDTH,
   colorOf,
+  modelBadge,
   svgOf,
   terminalLabel,
+  terminalModel,
   terminalRows,
 } from './sprites'
 
 const crew = atom({ plugin: 'agent-hopser', key: 'crew' } as const, EMPTY, {
-  shape: 'crew-1',
+  shape: 'crew-2',
 })
 const frame = atom({ plugin: 'agent-hopser', key: 'frame' } as const, 0)
 const isHidden = atom({ plugin: 'agent-hopser', key: 'isHidden' } as const, false)
@@ -25,11 +27,11 @@ const TICKS_PER_CHECK = 3
 const CELLS_PER_SVG = 11
 
 const DEMO = [
-  { label: 'Code suchen', type: 'demo', ms: 9000 },
-  { label: 'Tests laufen', type: 'demo', ms: 14000 },
-  { label: 'Plan bauen', type: 'demo', ms: 11000 },
-  { label: 'Doku lesen', type: 'demo', ms: 16000 },
-  { label: 'Bug jagen', type: 'demo-fail', ms: 12000 },
+  { label: 'Code suchen', type: 'demo', model: 'haiku', ms: 9000 },
+  { label: 'Tests laufen', type: 'demo', model: 'sonnet', ms: 14000 },
+  { label: 'Plan bauen', type: 'demo', model: 'opus', ms: 11000 },
+  { label: 'Doku lesen', type: 'demo', model: 'haiku', ms: 16000 },
+  { label: 'Bug jagen', type: 'demo-fail', model: 'fable', ms: 12000 },
 ]
 
 export const register: Register = on => {
@@ -100,7 +102,12 @@ export const register: Register = on => {
         (all, one, i) =>
           join(
             all,
-            { id: `demo-${now}-${i}`, label: one.label, type: one.type },
+            {
+              id: `demo-${now}-${i}`,
+              label: one.label,
+              type: one.type,
+              model: one.model,
+            },
             { demoUntil: now + one.ms },
           ),
         c,
@@ -120,11 +127,28 @@ export const register: Register = on => {
           id,
           label: e.description || e.subagentType,
           type: e.subagentType,
+          model: started.model,
         }),
       )
     }
 
     return started
+  })
+
+  // Jede Modellanfrage eines Subagenten nennt sein aktuelles Modell: das gilt
+  // auch für Agenten, deren Start die Mod verpasst hat, und nach einem Fallback.
+  on('turn.step', async function* ($, e, next) {
+    const id = e.agentId
+
+    if (id !== undefined) {
+      const before = await read($, crew)
+
+      if (setModel(before, id, e.model) !== before) {
+        await update($, crew, c => setModel(c, id, e.model))
+      }
+    }
+
+    return yield* next(e)
   })
 
   on('turn.complete', async ($, e, next) => {
@@ -156,7 +180,7 @@ export const register: Register = on => {
       const rest = buddies.length - shown.length
 
       // Zu wenig Platz für ganze Figuren: eine Zeile mit Mini-Köpfen.
-      if (e.props.maxRows < 6) {
+      if (e.props.maxRows < 7) {
         return (
           <Box flexDirection="row">
             {shown.map(b => (
@@ -179,6 +203,9 @@ export const register: Register = on => {
                 </Text>
               ))}
               <Text dimColor>{terminalLabel(b)}</Text>
+              <Text color={modelBadge(b.model)?.color}>
+                {terminalModel(modelBadge(b.model)?.name ?? '')}
+              </Text>
             </Box>
           ))}
           {rest > 0 && <Text dimColor>+{rest}</Text>}
@@ -197,7 +224,7 @@ export const register: Register = on => {
           <Box key={b.id}>
             <Svg
               source={svgOf(b)}
-              alt={`Subagent ${b.label}: ${b.status}`}
+              alt={`Subagent ${b.label} (${modelBadge(b.model)?.name ?? 'Modell unbekannt'}): ${b.status}`}
               width={SVG_WIDTH}
               height={SVG_HEIGHT}
             />

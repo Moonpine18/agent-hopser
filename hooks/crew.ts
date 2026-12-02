@@ -9,7 +9,7 @@ export const EMPTY: Crew = { buddies: [], nextVariant: 0 }
 
 const ACTIVE = ['pending', 'running', 'waiting']
 
-type Newcomer = { id: string; label: string; type: string }
+type Newcomer = { id: string; label: string; type: string; model?: string }
 
 /** Fügt ein Männchen hinzu, oder lässt ein bekanntes wieder loshüpfen. */
 export function join(
@@ -20,15 +20,22 @@ export function join(
   const known = crew.buddies.find(b => b.id === who.id)
 
   if (known) {
+    // Die Liste kann einen Agenten melden, bevor sein Spawn das Modell nennt.
+    const named =
+      known.model === null && who.model !== undefined
+        ? setModel(crew, who.id, who.model)
+        : crew
+
     if (known.status === 'running') {
-      return crew
+      return named
     }
 
-    return patch(crew, who.id, { status: 'running', endedAt: null })
+    return patch(named, who.id, { status: 'running', endedAt: null })
   }
 
   const buddy: Buddy = {
     ...who,
+    model: who.model ?? null,
     variant: crew.nextVariant,
     status: 'running',
     endedAt: null,
@@ -41,6 +48,17 @@ export function join(
     buddies: [...crew.buddies, buddy],
     nextVariant: crew.nextVariant + 1,
   }
+}
+
+/** Merkt sich das Modell; dasselbe Objekt, wenn sich nichts ändert. */
+export function setModel(crew: Crew, id: string, model: string): Crew {
+  const known = crew.buddies.find(b => b.id === id)
+
+  if (!known || known.model === model) {
+    return crew
+  }
+
+  return patch(crew, id, { model })
 }
 
 export function finish(

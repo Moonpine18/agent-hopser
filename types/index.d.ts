@@ -2,6 +2,8 @@ export type Buddy = {
   id: string
   label: string
   type: string
+  /** Modell-ID oder Alias; null, solange keins bekannt ist. */
+  model: string | null
   /** Bestimmt Farbe, Accessoire und Hüpf-Rhythmus. */
   variant: number
   status: 'running' | 'done' | 'failed'

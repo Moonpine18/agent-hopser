@@ -1,6 +1,11 @@
 /**
  * Die Spielwiese: ein einziges breites SVG in Pixeloptik.
  *
+ * Wie breit eine Zeichenzelle in Pixeln ist, verrät die Engine nicht, die
+ * Bildbreite ist also geschätzt. Das SVG selbst ist 100 % breit, hat keine
+ * viewBox und setzt alles Waagerechte in Prozent: Kürzt die Oberfläche das Bild
+ * auf ihren Platz, rückt die Wiese zusammen, statt gestaucht zu werden.
+ *
  * Alle Animationen bekommen als negative Verzögerung die Zeit, die schon
  * vergangen ist. So läuft jede an derselben Stelle weiter, wenn das Bild neu
  * gezeichnet wird.
@@ -21,6 +26,11 @@ export const MEADOW_HEIGHT = 146
 /** Hier stehen die Füße. */
 const GROUND = 108
 const LANE_MIN = 96
+const LANES_MAX = 12
+/** Geschätzte Pixel je Zeichenzelle auf dem Desktop. */
+const CELL = 8.4
+/** Weiter läuft keiner von seiner Bahnmitte weg. */
+const REACH_MAX = 72
 /** Pixel pro Sekunde beim Herumlaufen. */
 const SPEED = 22
 
@@ -76,6 +86,13 @@ const n = (value: number) => Math.round(value * 100) / 100
 
 const snap = (value: number) => Math.round(value / 4) * 4
 
+/** Setzt Pixelzeug, das um x=0 gezeichnet ist, an eine Stelle in Prozent. */
+const at = (percent: number, content: string) =>
+  `<svg x="${n(percent)}%" overflow="visible">${content}</svg>`
+
+const strip = (y: number, height: number, fill: string) =>
+  `<rect y="${y}" width="100%" height="${height}" fill="${fill}"/>`
+
 /** Rundes Ding aus 4er-Pixelzeilen. */
 function disk(cx: number, cy: number, radius: number, fill: string): string {
   let out = ''
@@ -93,7 +110,7 @@ function hill(cx: number, half: number, height: number, fill: string): string {
 
   for (let y = 0; y < height; y += 4) {
     const w = snap(half * Math.sqrt(1 - (y / height) ** 2))
-    out += rect(snap(cx) - w, GROUND - 8 - y, w * 2, 4, fill)
+    out += rect(cx - w, GROUND - 8 - y, w * 2, 4, fill)
   }
 
   return out
@@ -137,32 +154,31 @@ function scenery(width: number, daytime: Daytime, seconds: number) {
   const p: Palette = PALETTES[daytime]
   const [a, b, c, d] = p.sky
   let out =
-    rect(0, 0, width, 30, a) +
-    rect(0, 30, width, 24, b) +
-    rect(0, 54, width, 22, c) +
-    rect(0, 76, width, GROUND - 76, d)
+    strip(0, 30, a) + strip(30, 24, b) + strip(54, 22, c) + strip(76, GROUND - 76, d)
   let style = ''
 
   if (daytime === 'nacht') {
-    for (let i = 0; i < 34; i += 1) {
-      const x = Math.floor((i * 137.5 + 11) % width)
+    for (let i = 0; i < 44; i += 1) {
+      const x = n((i * 61.8 + 3) % 100)
       const y = 3 + ((i * 29) % 62)
       const twinkle =
         i % 3 === 0
           ? ` class="twinkle" style="animation-delay:${n(-((seconds + i * 0.37) % 2.4))}s"`
           : ''
-      out += `<rect x="${x}" y="${y}" width="2" height="2" fill="#fdf6c8"${twinkle}/>`
+      out += `<rect x="${x}%" y="${y}" width="2" height="2" fill="#fdf6c8"${twinkle}/>`
     }
 
-    out +=
-      disk(width - 44, 24, 14, '#f3efce') +
-      rect(width - 50, 18, 6, 6, '#d8d3ae') +
-      rect(width - 40, 28, 4, 4, '#d8d3ae')
+    out += at(
+      100,
+      disk(-44, 24, 14, '#f3efce') +
+        rect(-50, 18, 6, 6, '#d8d3ae') +
+        rect(-40, 28, 4, 4, '#d8d3ae'),
+    )
     style += `.twinkle{animation:twinkle 2.4s infinite}@keyframes twinkle{0%,100%{opacity:1}50%{opacity:.15}}`
   } else if (daytime === 'daemmerung') {
-    out += disk(width - 70, 70, 18, '#ffd979')
+    out += at(100, disk(-70, 70, 18, '#ffd979'))
   } else {
-    out += disk(width - 44, 24, 18, '#ffe9a0') + disk(width - 44, 24, 13, '#ffd44d')
+    out += at(100, disk(-44, 24, 18, '#ffe9a0') + disk(-44, 24, 13, '#ffd44d'))
   }
 
   const clouds = [
@@ -170,65 +186,69 @@ function scenery(width: number, daytime: Daytime, seconds: number) {
     { y: 26, seconds: 92, from: 0.55 },
     { y: 14, seconds: 118, from: 0.8 },
   ]
-  clouds.forEach((cloud, i) => {
+  clouds.forEach(cloud => {
     const delay = n(-((seconds + cloud.from * cloud.seconds) % cloud.seconds))
     out +=
       `<g style="animation:drift ${cloud.seconds}s ${delay}s linear infinite" opacity="${daytime === 'nacht' ? 0.7 : 0.92}">` +
       cloudShape(cloud.y, p.cloud) +
       `</g>`
   })
-  style += `@keyframes drift{from{transform:translateX(-56px)}to{transform:translateX(${width + 4}px)}}`
+  style += `@keyframes drift{from{transform:translateX(-56px)}to{transform:translateX(calc(100% + 4px))}}`
 
   out +=
-    hill(width * 0.14, width * 0.17, 30, p.hill) +
-    hill(width * 0.5, width * 0.22, 22, p.hill) +
-    hill(width * 0.84, width * 0.19, 36, p.hill)
+    at(14, hill(0, width * 0.17, 30, p.hill)) +
+    at(50, hill(0, width * 0.22, 22, p.hill)) +
+    at(84, hill(0, width * 0.19, 36, p.hill))
   out +=
-    pine(snap(width * 0.035), p) +
-    roundTree(snap(width * 0.335), p) +
-    pine(snap(width * 0.665), p) +
-    pine(snap(width * 0.695) + 6, p) +
-    roundTree(snap(width * 0.965), p)
+    at(3.5, pine(0, p)) +
+    at(33.5, roundTree(0, p)) +
+    at(66.5, pine(0, p) + pine(26, p)) +
+    at(96.5, roundTree(0, p))
 
-  out +=
-    rect(0, GROUND - 4, width, MEADOW_HEIGHT - GROUND + 4, p.grass) +
-    rect(0, GROUND - 4, width, 4, p.grassTop) +
-    rect(0, MEADOW_HEIGHT - 6, width, 6, p.dirt)
+  // Das Gras ist ein Muster, das sich bei jeder Breite von selbst fortsetzt.
+  let tile = ''
 
-  for (let x = 6, i = 0; x < width; x += 17, i += 1) {
+  for (let i = 0; i < 8; i += 1) {
+    const x = 6 + i * 17
     const y = GROUND + 4 + ((i * 13) % 28)
-    out += rect(x, y, 4, 2, p.speck) + rect(x + 2, y - 2, 2, 2, p.speck)
+    tile += rect(x, y, 4, 2, p.speck) + rect(x + 2, y - 2, 2, 2, p.speck)
 
     if (i % 4 === 1) {
-      out += rect(x + 7, GROUND - 7, 2, 3, p.grassTop) + rect(x + 11, GROUND - 6, 2, 2, p.grassTop)
+      tile += rect(x + 7, GROUND - 7, 2, 3, p.grassTop) + rect(x + 11, GROUND - 6, 2, 2, p.grassTop)
     }
   }
 
+  out +=
+    strip(GROUND - 4, MEADOW_HEIGHT - GROUND + 4, p.grass) +
+    strip(GROUND - 4, 4, p.grassTop) +
+    strip(MEADOW_HEIGHT - 6, 6, p.dirt) +
+    `<pattern id="tufts" patternUnits="userSpaceOnUse" width="136" height="${MEADOW_HEIGHT}">${tile}</pattern>` +
+    strip(0, MEADOW_HEIGHT, 'url(#tufts)')
+
   const red = daytime === 'nacht' ? '#8e3a44' : '#d8483f'
   out +=
-    mushroom(Math.round(width * 0.09), red) +
-    mushroom(Math.round(width * 0.435), red) +
-    mushroom(Math.round(width * 0.455) + 6, '#c98a3a') +
-    mushroom(Math.round(width * 0.885), red)
+    at(9, mushroom(0, red)) +
+    at(43.5, mushroom(0, red) + mushroom(20, '#c98a3a')) +
+    at(88.5, mushroom(0, red))
 
   const petals = ['#ff8fb4', '#ffffff', '#c9a2ff', '#ffb04a']
-  const spots = [0.06, 0.21, 0.28, 0.41, 0.59, 0.76, 0.81, 0.93]
+  const spots = [6, 14, 21, 28, 38, 53, 59, 71, 76, 81, 93]
   spots.forEach((spot, i) => {
-    out += flower(Math.round(width * spot), GROUND - 3 + (i % 3) * 2, petals[i % 4]!)
+    out += at(spot, flower(0, GROUND - 3 + (i % 3) * 2, petals[i % 4]!))
   })
 
   return { out, style }
 }
 
 /** Glühwürmchen bei Nacht, ein Schmetterling am Tag. */
-function critters(width: number, daytime: Daytime, seconds: number) {
+function critters(daytime: Daytime, seconds: number) {
   if (daytime === 'nacht') {
     let out = ''
 
-    for (let i = 0; i < 7; i += 1) {
-      const x = Math.floor(((i + 0.4) * width) / 7)
+    for (let i = 0; i < 9; i += 1) {
+      const x = n(((i + 0.4) * 100) / 9)
       const y = 60 + ((i * 23) % 40)
-      out += `<rect class="fly" x="${x}" y="${y}" width="3" height="3" fill="#e9ff7a" style="animation-delay:${n(-((seconds + i * 0.9) % 5))}s"/>`
+      out += `<rect class="fly" x="${x}%" y="${y}" width="3" height="3" fill="#e9ff7a" style="animation-delay:${n(-((seconds + i * 0.9) % 5))}s"/>`
     }
 
     return {
@@ -249,7 +269,7 @@ function critters(width: number, daytime: Daytime, seconds: number) {
     style:
       `.wings{animation:flap .28s steps(2) infinite;transform-origin:0 50px}` +
       `@keyframes flap{from{transform:scaleX(1)}to{transform:scaleX(.35)}}` +
-      `@keyframes flutter{0%{transform:translate(-10px,0)}25%{transform:translate(${n(width * 0.3)}px,22px)}50%{transform:translate(${n(width * 0.55)}px,-8px)}75%{transform:translate(${n(width * 0.8)}px,26px)}100%{transform:translate(${width + 12}px,4px)}}`,
+      `@keyframes flutter{0%{transform:translate(-10px,0)}25%{transform:translate(30%,22px)}50%{transform:translate(55%,-8px)}75%{transform:translate(80%,26px)}100%{transform:translate(calc(100% + 12px),4px)}}`,
   }
 }
 
@@ -322,34 +342,36 @@ function plateOf(buddy: Buddy, lane: number) {
 }
 
 /**
- * Wo ein Männchen auf seiner Bahn ist: `at` Sekunden nach dem Kommen, bei
- * `reach` Pixeln Auslauf nach jeder Seite.
+ * Wo ein Männchen auf seiner Bahn ist: `seconds` nach dem Kommen, bei `reach`
+ * Pixeln Auslauf nach jeder Seite.
  */
-export function strollOf(variant: number, at: number, reach: number) {
+export function strollOf(variant: number, seconds: number, reach: number) {
   const period = Math.max(3, (4 * reach) / SPEED)
   const offset = ((variant * 0.37 + 0.25) % 1) * period
-  const u = ((at + offset) / period) % 1
-  const x = u < 0.5 ? -reach + 4 * reach * u : 3 * reach - 4 * reach * u
+  const u = ((seconds + offset) / period) % 1
+  /** Von -1 (linkes Ende) bis 1 (rechtes Ende). */
+  const side = u < 0.5 ? -1 + 4 * u : 3 - 4 * u
 
-  return { period, x, delay: -(u * period) }
+  return { period, side, x: side * reach, delay: -(u * period) }
 }
 
-function buddyOf(
-  buddy: Buddy,
-  index: number,
-  center: number,
-  lane: number,
-  now: number,
-) {
+function buddyOf(buddy: Buddy, lanes: number, lane: number, now: number) {
+  const index = buddy.slot
   const { variant, status } = buddy
   const isRunning = status === 'running'
   const age = Math.max(0, (now - buddy.joinedAt) / 1000)
   const since = buddy.endedAt === null ? 0 : Math.max(0, (now - buddy.endedAt) / 1000)
   const hasTrampoline = variant % 4 === 2
   const plate = plateOf(buddy, lane)
+  const margin = Math.max(plate.width, 52) / 2 + 2
   const reach = hasTrampoline
     ? 0
-    : Math.max(0, Math.min(72, (lane - Math.max(plate.width, 52)) / 2 - 2))
+    : Math.max(0, Math.min(REACH_MAX, lane / 2 - margin))
+  // Derselbe Auslauf, wie ihn die Oberfläche aus der echten Breite ausrechnet.
+  const span = hasTrampoline
+    ? '0px'
+    : `clamp(0px, ${n(50 / lanes)}% - ${n(margin)}px, ${REACH_MAX}px)`
+  const shift = (side: number) => `translateX(calc(${span} * ${n(side)}))`
   // Wer fertig ist, bleibt dort stehen, wo er gerade war.
   const stroll = strollOf(variant, age - since, reach)
   const isWalking = isRunning && reach > 0
@@ -425,15 +447,18 @@ function buddyOf(
     (status === 'failed' ? rainCloud(since) : '') +
     `</g>`
 
-  let walker = `<g transform="translate(${n(stroll.x)} 0)">${body}</g>`
+  let walker = `<g style="transform:${shift(stroll.side)}">${body}</g>`
 
   if (isWalking) {
-    style = `@keyframes w${index}{0%,100%{transform:translateX(${n(-reach)}px)}50%{transform:translateX(${n(reach)}px)}}`
+    style = `@keyframes w${index}{0%,100%{transform:${shift(-1)}}50%{transform:${shift(1)}}}`
     walker = `<g style="animation:w${index} ${n(stroll.period)}s ${n(stroll.delay)}s linear infinite">${body}</g>`
   }
 
   return {
-    out: `<g transform="translate(${n(center - 42)} ${GROUND - 65})">${walker}</g>`,
+    out: at(
+      ((index + 0.5) * 100) / lanes,
+      `<g transform="translate(-42 ${GROUND - 65})">${walker}</g>`,
+    ),
     style,
   }
 }
@@ -445,13 +470,13 @@ export type Meadow = {
   height: number
 }
 
-/** Die ganze Wiese samt Männchen, passend zur Breite in Zeichenzellen. */
+/** Die ganze Wiese samt Männchen; `columns` ist der Platz in Zeichenzellen. */
 export function meadowOf(
   crew: Pick<Crew, 'buddies' | 'spread'>,
   { columns, now, hour }: { columns: number; now: number; hour: number },
 ): Meadow {
-  const width = Math.max(288, Math.min(900, Math.round(columns * 7)))
-  const most = Math.floor(width / LANE_MIN)
+  const width = Math.max(288, Math.round(columns * CELL))
+  const most = Math.min(LANES_MAX, Math.floor(width / LANE_MIN))
   const lanes = Math.min(most, Math.max(3, crew.spread))
   const lane = width / lanes
   const shown = crew.buddies.filter(b => b.slot < lanes)
@@ -460,20 +485,19 @@ export function meadowOf(
   const daytime = daytimeOf(hour)
 
   const back = scenery(width, daytime, seconds)
-  const life = critters(width, daytime, seconds)
-  const actors = shown.map(b =>
-    buddyOf(b, b.slot, (b.slot + 0.5) * lane, lane, now),
-  )
+  const life = critters(daytime, seconds)
+  const actors = shown.map(b => buddyOf(b, lanes, lane, now))
 
   const overflow =
     rest > 0
       ? `<rect x="6" y="6" width="30" height="16" fill="#1b1714" opacity=".74"/><text x="21" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">+${rest}</text>`
       : ''
 
+  // 100 % breit und ohne viewBox, siehe oben.
   const source =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${MEADOW_HEIGHT}" viewBox="0 0 ${width} ${MEADOW_HEIGHT}" font-family="system-ui,sans-serif">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="${MEADOW_HEIGHT}" font-family="system-ui,sans-serif">` +
     `<style>${SHARED_STYLE}${back.style}${life.style}${actors.map(a => a.style).join('')}</style>` +
-    `<clipPath id="frame"><rect width="${width}" height="${MEADOW_HEIGHT}" rx="8"/></clipPath>` +
+    `<clipPath id="frame"><rect width="100%" height="${MEADOW_HEIGHT}" rx="8"/></clipPath>` +
     `<g clip-path="url(#frame)">` +
     `<g shape-rendering="crispEdges">${back.out}</g>` +
     actors.map(a => a.out).join('') +

@@ -76,7 +76,11 @@ test('die Wiese läuft beim Neuzeichnen im Takt weiter', () => {
   const day = meadowOf(one, { columns: 100, now: 5000, hour: 12 })
   const night = meadowOf(one, { columns: 100, now: 5000, hour: 23 })
 
-  expect(day.width).toBe(700)
+  // Die Breite folgt dem Platz; ohne viewBox wird beim Kürzen nichts gestaucht.
+  expect(day.width).toBe(840)
+  expect(meadowOf(one, { columns: 140, now: 5000, hour: 12 }).width).toBe(1176)
+  expect(day.source.includes('width="100%" height="146"')).toBe(true)
+  expect(day.source.includes('viewBox')).toBe(false)
   expect(day.source.includes('<suchen>')).toBe(false)
   // Vier Sekunden nach dem Kommen: so weit ist auch das Hereinfallen.
   expect(day.source.includes('drop .8s -4s')).toBe(true)
@@ -100,9 +104,14 @@ test('auch eine volle Wiese passt in ein Bild', () => {
     full = join(full, { ...ONE, id: `n${i}`, model: 'claude-sonnet-5-5' }, 0)
   }
 
+  // Alle fertig: mit Konfetti ist das Bild am größten.
+  for (const b of full.buddies) {
+    full = finish(full, b.id, 'done', 50)
+  }
+
   const meadow = meadowOf(full, { columns: 400, now: 100, hour: 23 })
   expect(meadow.source.length < 131072).toBe(true)
-  expect(meadow.source.includes('>+21<')).toBe(true)
+  expect(meadow.source.includes('>+18<')).toBe(true)
 })
 
 test('beim Spawn erscheint ein Männchen auf jeder Oberfläche', async ($, on) => {

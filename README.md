@@ -6,6 +6,7 @@ Eine Mod für Claude Code: Für jeden arbeitenden Subagenten tobt ein kleines Cl
 
 In der Desktop-App, in VS Code und auf dem Handy laufen die Männchen über eine Wiese in Pixeloptik:
 
+- Die Wiese richtet sich nach der Breite des Chats. Bis zu 12 Männchen haben Platz, weitere erscheinen als „+n“.
 - Neue Agenten fallen von oben herein und laufen auf ihrem Stück Wiese hin und her.
 - Jedes vierte Männchen hüpft auf einem Trampolin und macht ab und zu einen Salto.
 - Fertige jubeln mit Konfetti, gescheiterte werden grau und bekommen eine Regenwolke. Danach verschwinden sie.

@@ -1,0 +1,5 @@
+{
+  "name": "agent-hopser",
+  "owner": { "name": "Moonpine18" },
+  "plugins": [{ "name": "agent-hopser", "source": "./" }]
+}

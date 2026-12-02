@@ -1,0 +1,6 @@
+{
+  "name": "agent-hopser",
+  "version": "0.1.0",
+  "description": "Pro laufendem Subagent hüpft ein kleines Claude-Männchen über der Eingabezeile.",
+  "types": "./types/index.d.ts"
+}
